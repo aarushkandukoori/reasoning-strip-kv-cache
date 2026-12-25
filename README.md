@@ -40,7 +40,7 @@ Short write-up - [note.pdf](note.pdf)
 | Keep last W=2 | 1,304 to 1,382 from turn 4 | 1,704 to 1,817 from turn 4 | 358 MB |
 | Strip + rollback | 33 to 60 | 87 to 93 | 247 MB |
 
-Every turn for every condition is in `results/per_turn.csv`; every run is in `results/per_turn_raw.jsonl`.
+MB here means 2^20 bytes. Every turn for every condition is in `results/per_turn.csv`; every run is in `results/per_turn_raw.jsonl`.
 
 ![TTFT per turn](figures/ttft_per_turn.png)
 
@@ -54,7 +54,7 @@ python3 bench.py --reps 3
 python3 analyze.py
 ```
 
-Needs an Apple silicon Mac. Peak memory in these runs was 2.3 GB.
+Needs an Apple silicon Mac. Peak memory in these runs was 2.3 GiB.
 
 ## Limits
 
