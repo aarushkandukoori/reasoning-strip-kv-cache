@@ -4,8 +4,8 @@ Per-turn time to first token (TTFT), re-prefilled tokens and KV cache size for f
 blocks in multi-turn chat history, measured on an open runtime (MLX on an Apple M4 Mac).
 
 Based on Joseph Axisa's paper "Architecting Conversational Data Systems for Stateless LLM APIs: The Hydration
-Proxy Pattern" (arXiv 2609.01834) and the conditions he suggested (a keep-last-W window, longer prompts, and a
-snapshot right before the reasoning block).
+Proxy Pattern" (arXiv 2609.01834), which notes that compacting history or stripping reasoning steps causes a
+cache miss. This repo measures that cost per turn.
 
 Short write-up - [note.pdf](note.pdf)
 
