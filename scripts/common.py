@@ -74,6 +74,19 @@ def keep_last_w(i, t):
     return i >= t - WINDOW
 
 
+def batch_trim(k, w=WINDOW):
+    """Keep-last-W, but the trim only runs every k turns.
+
+    The trim runs before turns 1, k+1, 2k+1, ... and strips the reasoning of every
+    turn older than the last w at that moment. Between trims nothing is stripped,
+    so the cached prefix stays valid. k=1 is the same as keep_last_w.
+    """
+    def policy(i, t):
+        last_trim = k * ((t - 1) // k) + 1
+        return i >= last_trim - w
+    return policy
+
+
 CONDITIONS = {
     # name: (history policy, reuse cache?, roll back before reasoning?)
     "no_reuse": (strip_all, False, False),
@@ -82,4 +95,8 @@ CONDITIONS = {
     "batch_compaction_4": (batch_compaction, True, False),
     "keep_last_2": (keep_last_w, True, False),
     "strip_with_rollback": (strip_all, True, True),
+    # batch-trim the reasoning of everything older than W=2, once every k turns
+    "batch_trim_w2_k2": (batch_trim(2), True, False),
+    "batch_trim_w2_k3": (batch_trim(3), True, False),
+    "batch_trim_w2_k4": (batch_trim(4), True, False),
 }

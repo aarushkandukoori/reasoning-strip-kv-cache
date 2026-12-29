@@ -44,6 +44,53 @@ MB here means 2^20 bytes. Every turn for every condition is in `results/per_turn
 
 ![TTFT per turn](figures/ttft_per_turn.png)
 
+## Batch trim vs keep last W (second run)
+
+An app that keeps only the last W turns of reasoning can apply that in two ways. It can trim every turn, which
+breaks the cached prefix every turn. Or it can keep the last W turns but trim everything older than W only once
+every k turns. This run compares the two with W=2, using the same model, chat and replayed replies as above.
+
+| Name | History policy |
+|---|---|
+| `keep_last_2` | reasoning kept for the last 2 assistant turns, trim every turn |
+| `batch_trim_w2_k2` | trim the reasoning of every turn older than the last 2, once every 2 turns (takes effect at turns 5, 7, 9; at turn 3 nothing is old enough) |
+| `batch_trim_w2_k3` | same, once every 3 turns (before turns 4, 7, 10) |
+| `batch_trim_w2_k4` | same, once every 4 turns (before turns 5, 9) |
+
+With k=1 the batch trim is the same as `keep_last_2` (checked in code). `no_reuse` and `keep_reasoning` were run
+again in the same session as references. Totals are over turns 2 to 10 (turn 1 is the same cold prefill everywhere).
+TTFT is the median of 3 runs; no single run was more than 3.4% from its median.
+
+| Policy | Re-prefilled tokens | Summed TTFT | Slow turns (over 300 tokens re-prefilled) | Slowest turn | Peak KV at first token |
+|---|---|---|---|---|---|
+| Keep last W=2, trim every turn | 9,394 | 12.4 s | 7 (turns 4 to 10) | 1,791 ms | 357.7 MB |
+| Batch trim, every 2 turns | 4,585 | 6.2 s | 3 (turns 5, 7, 9) | 1,881 ms | 412.8 MB |
+| Batch trim, every 3 turns | 4,715 | 6.3 s | 3 (turns 4, 7, 10) | 2,044 ms | 457.8 MB |
+| Batch trim, every 4 turns | 3,412 | 4.7 s | 2 (turns 5, 9) | 2,122 ms | 499.5 MB |
+| Keep all reasoning (reference) | 433 | 0.9 s | 0 | 122 ms | 743.4 MB |
+| No cache reuse (reference) | 16,604 | 20.0 s | 9 | 2,761 ms | 247.4 MB |
+
+What it shows
+
+- Batch trimming every 2 turns re-prefills about half as many tokens as trimming every turn (4,585 vs 9,394), and
+  the summed time to first token halves too (6.2 s vs 12.4 s). Every 4 turns cuts it to 3,412 tokens and 4.7 s.
+- The cost moves into fewer, slightly bigger spikes. A batch trim re-prefills 1,317 to 1,625 tokens (1.7 to 2.1 s).
+  Trimming every turn re-prefills 1,304 to 1,382 tokens (1.7 to 1.8 s) on every turn from turn 4. Between trims,
+  turns take 88 to 105 ms.
+- The price is memory. Peak KV grows with k, from 357.7 MB (trim every turn) to 412.8, 457.8 and 499.5 MB for
+  k = 2, 3, 4. Keeping all reasoning reaches 743.4 MB.
+- With only 10 turns, every 3 turns also gets three trims (turns 4, 7, 10), so it does not beat every 2 turns here.
+
+So trimming every turn wins only on peak memory and on the single worst turn. When total prefill work or the
+number of slow turns matters more, batch trimming wins, and a larger k gives fewer slow turns for a bit more peak
+memory and a bigger worst turn.
+
+![Batch trim per turn](figures/batch_trim_per_turn.png)
+
+Short write-up - [addendum_batch_trim.pdf](addendum_batch_trim.pdf). Per-turn numbers -
+`results/batch_trim/per_turn.csv`; every run - `results/batch_trim/per_turn_raw.jsonl`; totals -
+`results/batch_trim/summary.json`.
+
 ## Run it
 
 ```
@@ -52,6 +99,9 @@ cd scripts
 python3 gen_conversation.py   # optional, data/conversation.json is included
 python3 bench.py --reps 3
 python3 analyze.py
+# second run - batch trim vs keep last W
+python3 bench.py --reps 3 --only no_reuse,keep_reasoning,keep_last_2,batch_trim_w2_k2,batch_trim_w2_k3,batch_trim_w2_k4 --out ../results/batch_trim/per_turn_raw.jsonl
+python3 analyze_batch_trim.py
 ```
 
 Needs an Apple silicon Mac. Peak memory in these runs was 2.3 GiB.
@@ -59,6 +109,7 @@ Needs an Apple silicon Mac. Peak memory in these runs was 2.3 GiB.
 ## Limits
 
 One model, one conversation, one machine. Reasoning capped at 500 tokens. Replies are replayed, so answer quality
-is not measured. TTFT is prefill only, with no network or queue time.
+is not measured. TTFT is prefill only, with no network or queue time. The chat has no large tool outputs yet, so the case where
+recent turns carry big tool results is not measured.
 
 Made by Aarush Kandukoori
